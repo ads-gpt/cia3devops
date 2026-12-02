@@ -1,0 +1,29 @@
+# Task 6: scheduled task - every minute, health-check the app through its Service.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: webapp-healthcheck
+  namespace: cia3
+spec:
+  schedule: "*/1 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: healthcheck
+              image: busybox:1.36
+              command: ["sh", "-c"]
+              args:
+                - |
+                  echo "[$(date)] Health check on http://webapp-svc/health"
+                  if wget -q -O - -T 5 http://webapp-svc/health; then
+                    echo ""; echo "STATUS: UP"
+                  else
+                    echo "STATUS: DOWN"; exit 1
+                  fi

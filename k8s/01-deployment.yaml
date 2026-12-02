@@ -1,0 +1,67 @@
+# Task 1: Deployment running the app image.
+# ConfigMap/Secret references are optional so this works before Tasks 3 and 4;
+# after they are created, `kubectl rollout restart` picks them up.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: webapp
+  namespace: cia3
+  labels:
+    app: webapp
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: webapp
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        app: webapp
+    spec:
+      containers:
+        - name: webapp
+          image: ghcr.io/ads-gpt/cia3devops:v1
+          imagePullPolicy: Always
+          ports:
+            - name: http
+              containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: webapp-config
+                optional: true
+            - secretRef:
+                name: webapp-secret
+                optional: true
+          volumeMounts:
+            - name: secret-vol
+              mountPath: /etc/webapp-secret
+              readOnly: true
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 8080
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 256Mi
+      volumes:
+        - name: secret-vol
+          secret:
+            secretName: webapp-secret
+            optional: true

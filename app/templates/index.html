@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ config.APP_NAME }}</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #f1f5f9; color: #0f172a; margin: 0; }
+    header { background: {{ config.APP_COLOR }}; color: #fff; padding: 28px 40px; }
+    header h1 { margin: 0 0 6px; font-size: 26px; }
+    header p { margin: 0; opacity: .9; }
+    main { max-width: 900px; margin: 28px auto; padding: 0 20px; display: grid; gap: 20px; grid-template-columns: 1fr 1fr; }
+    section { background: #fff; border-radius: 10px; padding: 20px 24px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+    section.wide { grid-column: 1 / -1; }
+    h2 { font-size: 15px; text-transform: uppercase; letter-spacing: .05em; color: #475569; margin: 0 0 12px; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    td { padding: 6px 0; border-bottom: 1px solid #e2e8f0; }
+    td:first-child { color: #64748b; width: 45%; }
+    code { background: #e2e8f0; padding: 1px 6px; border-radius: 4px; }
+    footer { text-align: center; color: #64748b; font-size: 13px; margin-bottom: 28px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>{{ config.APP_MESSAGE }}</h1>
+    <p>{{ config.APP_NAME }} &middot; v{{ config.APP_VERSION }} &middot; {{ config.APP_ENV }}</p>
+  </header>
+  <main>
+    <section>
+      <h2>Served by pod</h2>
+      <table>
+        <tr><td>Pod name</td><td><code>{{ pod }}</code></td></tr>
+        <tr><td>Uptime</td><td>{{ uptime }} s</td></tr>
+        <tr><td>Time</td><td>{{ now }}</td></tr>
+      </table>
+    </section>
+    <section>
+      <h2>ConfigMap (env vars)</h2>
+      <table>
+        {% for k, v in config.items() %}
+        <tr><td>{{ k }}</td><td>{{ v }}</td></tr>
+        {% endfor %}
+      </table>
+    </section>
+    <section class="wide">
+      <h2>Secret (masked)</h2>
+      <table>
+        <tr><td>DB_USER (env)</td><td>{{ secret.DB_USER }}</td></tr>
+        <tr><td>DB_PASSWORD (env)</td><td>{{ secret.DB_PASSWORD }}</td></tr>
+        <tr><td>API_KEY (env)</td><td>{{ secret.API_KEY }}</td></tr>
+        <tr><td>Mounted at /etc/webapp-secret</td><td>{{ secret.mounted_files | join(', ') or '(none)' }}</td></tr>
+      </table>
+    </section>
+  </main>
+  <footer>Refresh the page to see requests load-balanced across pods by the Service.</footer>
+</body>
+</html>

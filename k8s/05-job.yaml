@@ -1,0 +1,21 @@
+# Task 5: one-time task using the same app image.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: webapp-init-job
+  namespace: cia3
+spec:
+  completions: 1
+  backoffLimit: 3
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: init-task
+          image: ghcr.io/ads-gpt/cia3devops:v1
+          command: ["python", "tasks.py", "init"]
+          envFrom:
+            - configMapRef:
+                name: webapp-config
+            - secretRef:
+                name: webapp-secret

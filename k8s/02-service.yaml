@@ -1,0 +1,17 @@
+# Task 2: expose the Deployment. NodePort 30080 is reachable from outside the cluster.
+apiVersion: v1
+kind: Service
+metadata:
+  name: webapp-svc
+  namespace: cia3
+  labels:
+    app: webapp
+spec:
+  type: NodePort
+  selector:
+    app: webapp
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080
+      nodePort: 30080

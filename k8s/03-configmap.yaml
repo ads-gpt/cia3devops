@@ -1,0 +1,12 @@
+# Task 3: non-sensitive configuration, injected as environment variables.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: webapp-config
+  namespace: cia3
+data:
+  APP_NAME: "cia3-webapp"
+  APP_ENV: "production"
+  APP_VERSION: "1.0.0"
+  APP_MESSAGE: "Hello from Kubernetes - CIA 3"
+  APP_COLOR: "#2563eb"
