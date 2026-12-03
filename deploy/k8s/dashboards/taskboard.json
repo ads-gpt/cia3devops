@@ -46,7 +46,7 @@
       },
       "options": {
         "colorMode": "value",
-        "graphMode": "area",
+        "graphMode": "none",
         "textMode": "name",
         "reduceOptions": {
           "calcs": [
@@ -58,9 +58,10 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "max by (version) (taskboard_build_info)",
+          "expr": "count by (version) (taskboard_build_info)",
           "legendFormat": "{{version}}",
-          "instant": false
+          "instant": true,
+          "range": false
         }
       ]
     },
