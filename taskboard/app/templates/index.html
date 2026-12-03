@@ -12,7 +12,7 @@
       <h1>TaskBoard</h1>
       <span class="ver">v{{ info.version }}</span>
     </div>
-    <p>Plan, track and finish your work.</p>
+    <p>Plan, track and finish your work &mdash; now with search and progress tracking.</p>
   </header>
 
   {% if banner %}<div class="banner">{{ banner }}</div>{% endif %}
@@ -28,10 +28,18 @@
       <button type="submit">Add task</button>
     </form>
 
+    <div class="toolbar">
+      <input id="search" type="search" placeholder="Search tasks...">
+      <div class="progress" title="Share of tasks that are done">
+        <div class="bar"><span id="progress-fill"></span></div>
+        <span id="progress-text">0% done</span>
+      </div>
+    </div>
+
     <section class="board">
-      <div class="column" data-status="todo"><h2>To Do</h2><ul></ul></div>
-      <div class="column" data-status="doing"><h2>In Progress</h2><ul></ul></div>
-      <div class="column" data-status="done"><h2>Done</h2><ul></ul></div>
+      <div class="column" data-status="todo"><h2>To Do <span class="count">0</span></h2><ul></ul></div>
+      <div class="column" data-status="doing"><h2>In Progress <span class="count">0</span></h2><ul></ul></div>
+      <div class="column" data-status="done"><h2>Done <span class="count">0</span></h2><ul></ul></div>
     </section>
   </main>
 

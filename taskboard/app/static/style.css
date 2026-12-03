@@ -1,5 +1,5 @@
 :root {
-  --accent: #2563eb;
+  --accent: #7c3aed;
   --bg: #f1f5f9;
   --card: #ffffff;
   --text: #0f172a;
@@ -19,6 +19,12 @@ form { display: flex; gap: 10px; margin-bottom: 20px; }
 form input { flex: 1; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; font-size: 15px; }
 form select, form button { padding: 10px 14px; border-radius: 8px; border: 1px solid var(--line); font-size: 15px; }
 form button { background: var(--accent); color: #fff; border: 0; cursor: pointer; font-weight: 600; }
+.toolbar { display: flex; gap: 16px; align-items: center; margin-bottom: 18px; }
+.toolbar input { flex: 1; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; font-size: 14px; }
+.progress { display: flex; align-items: center; gap: 10px; min-width: 300px; font-size: 14px; color: #334155; }
+.progress .bar { flex: 1; height: 10px; background: #e2e8f0; border-radius: 99px; overflow: hidden; }
+.progress .bar span { display: block; height: 100%; width: 0; background: var(--accent); transition: width .3s; }
+.column h2 .count { background: #fff; color: var(--accent); border-radius: 99px; padding: 0 8px; margin-left: 6px; }
 .board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
 .column { background: #e2e8f0; border-radius: 10px; padding: 12px; min-height: 300px; }
 .column h2 { font-size: 14px; text-transform: uppercase; letter-spacing: .05em; color: #334155; margin: 4px 4px 12px; }

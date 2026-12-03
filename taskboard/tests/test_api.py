@@ -55,3 +55,17 @@ def test_delete_task(client):
     assert client.delete(f"/api/tasks/{task_id}").status_code == 204
     assert client.delete(f"/api/tasks/{task_id}").status_code == 404
     assert client.get("/api/tasks").get_json() == []
+
+
+def test_stats(client):
+    ids = [create(client, f"task {i}").get_json()["id"] for i in range(4)]
+    client.patch(f"/api/tasks/{ids[0]}", json={"status": "done"})
+    client.patch(f"/api/tasks/{ids[1]}", json={"status": "doing"})
+    body = client.get("/api/stats").get_json()
+    assert body["total"] == 4
+    assert body["by_status"] == {"todo": 2, "doing": 1, "done": 1}
+    assert body["done_percent"] == 25
+
+
+def test_stats_empty_board(client):
+    assert client.get("/api/stats").get_json()["done_percent"] == 0

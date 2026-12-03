@@ -5,7 +5,7 @@ import time
 from flask import Blueprint, Response, abort, current_app, jsonify, render_template, request
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
-from .db import PRIORITIES, STATUSES, Task, db_ok
+from .db import PRIORITIES, STATUSES, Task, count_by_status, db_ok
 from .metrics import REGISTRY, TASKS_COMPLETED, TASKS_CREATED, TASKS_DELETED
 
 bp = Blueprint("main", __name__)
@@ -112,6 +112,15 @@ def delete_task(task_id):
         return "", 204
     finally:
         s.close()
+
+
+@bp.get("/api/stats")
+def stats():
+    """Board summary used by the progress bar (added in v1.1.0)."""
+    counts = count_by_status(current_app)
+    total = sum(counts.values())
+    done_pct = round(100 * counts["done"] / total) if total else 0
+    return jsonify(total=total, by_status=counts, done_percent=done_pct)
 
 
 @bp.get("/api/version")

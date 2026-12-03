@@ -33,14 +33,32 @@ function taskCard(t) {
   return li;
 }
 
-async function load() {
-  const tasks = await api("GET", "/api/tasks");
+const RANK = { high: 0, medium: 1, low: 2 };
+let allTasks = [];
+
+function render() {
+  const q = document.getElementById("search").value.trim().toLowerCase();
+  const visible = allTasks
+    .filter((t) => t.title.toLowerCase().includes(q))
+    .sort((a, b) => RANK[a.priority] - RANK[b.priority] || a.id - b.id); // high priority first
   document.querySelectorAll(".column").forEach((col) => {
-    const ul = col.querySelector("ul");
-    ul.replaceChildren(...tasks.filter((t) => t.status === col.dataset.status).map(taskCard));
+    const items = visible.filter((t) => t.status === col.dataset.status);
+    col.querySelector("ul").replaceChildren(...items.map(taskCard));
+    col.querySelector(".count").textContent = items.length;
     col.classList.toggle("done", col.dataset.status === "done");
   });
 }
+
+async function load() {
+  const [tasks, stats] = await Promise.all([api("GET", "/api/tasks"), api("GET", "/api/stats")]);
+  allTasks = tasks;
+  document.getElementById("progress-fill").style.width = `${stats.done_percent}%`;
+  document.getElementById("progress-text").textContent =
+    `${stats.by_status.done} of ${stats.total} done (${stats.done_percent}%)`;
+  render();
+}
+
+document.getElementById("search").addEventListener("input", render);
 
 async function move(t, step) {
   await api("PATCH", `/api/tasks/${t.id}`, { status: ORDER[ORDER.indexOf(t.status) + step] });
