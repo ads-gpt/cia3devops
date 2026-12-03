@@ -55,8 +55,8 @@ def create_task():
     priority = data.get("priority", "medium")
     if not title:
         abort(400, description="title is required")
-    if len(title) > 200:
-        abort(400, description="title must be at most 200 characters")
+    if len(title) > 300:
+        abort(400, description="title must be at most 300 characters")
     if priority not in PRIORITIES:
         abort(400, description=f"priority must be one of {', '.join(PRIORITIES)}")
     s = session()
