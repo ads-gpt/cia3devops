@@ -1,0 +1,64 @@
+# Small webhook receiver that logs every notification Alertmanager sends
+# (stands in for Slack / e-mail / PagerDuty in this project).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: alert-receiver
+  namespace: monitoring
+data:
+  receiver.py: |
+    import json
+    from datetime import datetime, timezone
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            ts = datetime.now(timezone.utc).strftime("%H:%M:%S")
+            channel = self.path.strip("/") or "default"
+            for a in body.get("alerts", []):
+                print(f"[{ts}] #{channel:<8} {a['status'].upper():<8} {a['labels'].get('alertname'):<24} "
+                      f"{a['annotations'].get('summary', '')}", flush=True)
+            self.send_response(200)
+            self.end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    print("alert receiver listening on :5001", flush=True)
+    HTTPServer(("0.0.0.0", 5001), Handler).serve_forever()
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: alert-receiver
+  namespace: monitoring
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: alert-receiver }
+  template:
+    metadata:
+      labels: { app: alert-receiver }
+    spec:
+      containers:
+        - name: receiver
+          image: python:3.12-slim
+          command: ["python", "-u", "/app/receiver.py"]
+          ports: [{ containerPort: 5001 }]
+          resources:
+            requests: { cpu: 10m, memory: 32Mi }
+            limits: { cpu: 100m, memory: 64Mi }
+          volumeMounts: [{ name: code, mountPath: /app }]
+      volumes:
+        - name: code
+          configMap: { name: alert-receiver }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: alert-receiver
+  namespace: monitoring
+spec:
+  selector: { app: alert-receiver }
+  ports: [{ port: 5001, targetPort: 5001 }]

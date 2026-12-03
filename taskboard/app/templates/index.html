@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TaskBoard</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v={{ info.version }}">
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>TaskBoard</h1>
+      <span class="ver">v{{ info.version }}</span>
+    </div>
+    <p>Plan, track and finish your work.</p>
+  </header>
+
+  {% if banner %}<div class="banner">{{ banner }}</div>{% endif %}
+
+  <main>
+    <form id="new-task" autocomplete="off">
+      <input id="title" name="title" maxlength="200" placeholder="What needs to be done?" required>
+      <select id="priority" name="priority">
+        <option value="low">Low</option>
+        <option value="medium" selected>Medium</option>
+        <option value="high">High</option>
+      </select>
+      <button type="submit">Add task</button>
+    </form>
+
+    <section class="board">
+      <div class="column" data-status="todo"><h2>To Do</h2><ul></ul></div>
+      <div class="column" data-status="doing"><h2>In Progress</h2><ul></ul></div>
+      <div class="column" data-status="done"><h2>Done</h2><ul></ul></div>
+    </section>
+  </main>
+
+  <footer>
+    TaskBoard v{{ info.version }} &middot; commit <code>{{ info.commit }}</code>
+    &middot; served by <code>{{ info.pod }}</code> &middot; {{ info.environment }}
+  </footer>
+  <script src="{{ url_for('static', filename='app.js') }}?v={{ info.version }}"></script>
+</body>
+</html>

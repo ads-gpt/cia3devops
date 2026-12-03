@@ -1,0 +1,76 @@
+# Monitoring-as-code for TaskBoard (picked up by the kube-prometheus-stack operator).
+# 1) ServiceMonitor: tells Prometheus to scrape /metrics on every TaskBoard pod.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: taskboard
+  namespace: taskboard
+  labels:
+    app.kubernetes.io/name: taskboard
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: taskboard
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s
+---
+# 2) Alert rules evaluated by Prometheus and sent to Alertmanager.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: taskboard-alerts
+  namespace: taskboard
+spec:
+  groups:
+    - name: taskboard.availability
+      rules:
+        - alert: TaskBoardUnavailable
+          expr: kube_deployment_status_replicas_available{namespace="taskboard", deployment="taskboard"} == 0
+          for: 1m
+          labels: { severity: critical, team: taskboard }
+          annotations:
+            summary: TaskBoard has no ready pods
+            description: Users cannot reach the app - no pod of deployment/taskboard is Ready.
+        - alert: TaskBoardDatabaseDown
+          expr: max(taskboard_db_up) == 0
+          for: 30s
+          labels: { severity: critical, team: taskboard }
+          annotations:
+            summary: TaskBoard cannot reach PostgreSQL
+            description: All TaskBoard pods report the database as unreachable.
+        - alert: TaskBoardReplicasMismatch
+          expr: |
+            kube_deployment_spec_replicas{namespace="taskboard", deployment="taskboard"}
+              != kube_deployment_status_replicas_available{namespace="taskboard", deployment="taskboard"}
+          for: 3m
+          labels: { severity: warning, team: taskboard }
+          annotations:
+            summary: TaskBoard is running fewer pods than desired
+            description: "{{ $value }} pods available; rollout or scheduling problem."
+        - alert: TaskBoardPodRestarting
+          expr: increase(kube_pod_container_status_restarts_total{namespace="taskboard"}[10m]) > 2
+          labels: { severity: warning, team: taskboard }
+          annotations:
+            summary: "Pod {{ $labels.pod }} is restarting"
+            description: "{{ $value | humanize }} restarts in the last 10 minutes."
+    - name: taskboard.performance
+      rules:
+        - alert: TaskBoardHighErrorRate
+          expr: |
+            sum(rate(taskboard_http_requests_total{status=~"5.."}[2m]))
+              / sum(rate(taskboard_http_requests_total[2m])) > 0.05
+          for: 2m
+          labels: { severity: warning, team: taskboard }
+          annotations:
+            summary: More than 5% of TaskBoard requests fail
+            description: "Error ratio is {{ $value | humanizePercentage }}."
+        - alert: TaskBoardHighLatency
+          expr: |
+            histogram_quantile(0.95, sum by (le) (rate(taskboard_http_request_duration_seconds_bucket[5m]))) > 0.5
+          for: 5m
+          labels: { severity: warning, team: taskboard }
+          annotations:
+            summary: TaskBoard p95 latency is above 500ms
+            description: "p95 latency is {{ $value | humanizeDuration }}."

@@ -1,0 +1,14 @@
+# Local Kubernetes cluster (kind = Kubernetes IN Docker): 1 control-plane + 1 worker.
+# NodePorts are published on 127.0.0.1 of the host only (reach them through an SSH tunnel).
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: devops
+nodes:
+  - role: control-plane
+    extraPortMappings:
+      - { containerPort: 30080, hostPort: 30080, listenAddress: "127.0.0.1" }  # TaskBoard app
+      - { containerPort: 30300, hostPort: 30300, listenAddress: "127.0.0.1" }  # Grafana
+      - { containerPort: 30090, hostPort: 30090, listenAddress: "127.0.0.1" }  # Prometheus
+      - { containerPort: 30093, hostPort: 30093, listenAddress: "127.0.0.1" }  # Alertmanager
+      - { containerPort: 30443, hostPort: 30443, listenAddress: "127.0.0.1" }  # Argo CD
+  - role: worker

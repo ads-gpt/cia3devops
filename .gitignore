@@ -2,3 +2,11 @@ __pycache__/
 *.pyc
 .venv/
 .env
+
+# TaskBoard
+taskboard/*.db
+taskboard/test-results.xml
+taskboard/.coverage
+.pytest_cache/
+.ruff_cache/
+report/

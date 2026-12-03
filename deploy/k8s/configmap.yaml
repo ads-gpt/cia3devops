@@ -1,0 +1,13 @@
+# Non-secret runtime settings. The DB password comes from the "taskboard-db" Secret,
+# which is created once with kubectl (never committed to Git).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: taskboard-config
+  namespace: taskboard
+data:
+  APP_ENV: production
+  BANNER: ""
+  DB_HOST: postgres
+  DB_NAME: taskboard
+  DB_USER: taskboard

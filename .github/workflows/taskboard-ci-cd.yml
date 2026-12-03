@@ -1,0 +1,163 @@
+# CI/CD for TaskBoard
+#   1. test    - lint + unit tests (every push and pull request)
+#   2. build   - build the Docker image, smoke-test it, scan it, push it to GHCR
+#   3. deploy  - GitOps: write the new image tag into deploy/k8s/kustomization.yaml;
+#                Argo CD sees the commit and rolls it out to Kubernetes.
+name: TaskBoard CI/CD
+
+on:
+  push:
+    branches: [main, "feature/**"]
+    paths: ["taskboard/**", ".github/workflows/taskboard-ci-cd.yml"]
+  pull_request:
+    paths: ["taskboard/**", ".github/workflows/taskboard-ci-cd.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: taskboard-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/ads-gpt/cia3devops
+
+jobs:
+  test:
+    name: Lint & unit tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: taskboard
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: taskboard/requirements*.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+
+      - name: Lint (ruff)
+        run: |
+          ruff check .
+          ruff format --check .
+
+      - name: Unit tests (pytest + coverage)
+        run: pytest
+
+      - name: Upload test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: taskboard/test-results.xml
+
+  build:
+    name: Build, scan & push image
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compute image tag
+        id: meta
+        run: |
+          VERSION=$(cat taskboard/VERSION)
+          TAG="${VERSION}-${GITHUB_SHA::7}"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "Image: $IMAGE:$TAG" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build image
+        uses: docker/build-push-action@v6
+        with:
+          context: taskboard
+          load: true
+          tags: ${{ env.IMAGE }}:${{ steps.meta.outputs.tag }}
+          build-args: |
+            VERSION=${{ steps.meta.outputs.version }}
+            GIT_SHA=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Smoke test the container
+        run: |
+          docker run -d --name smoke -p 8000:8000 -e DATABASE_URL=sqlite:////tmp/smoke.db "$IMAGE:${{ steps.meta.outputs.tag }}"
+          for i in $(seq 1 20); do curl -fs localhost:8000/health && break; sleep 1; done
+          curl -fs localhost:8000/ready
+          curl -fs -X POST -H 'Content-Type: application/json' -d '{"title":"smoke test"}' localhost:8000/api/tasks
+          curl -fs localhost:8000/api/version | tee version.json
+          grep -q '"version":"${{ steps.meta.outputs.version }}"' version.json
+          docker rm -f smoke
+
+      - name: Vulnerability scan (Trivy)
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:latest image \
+            --severity HIGH,CRITICAL --ignore-unfixed --no-progress --exit-code 0 \
+            "$IMAGE:${{ steps.meta.outputs.tag }}"
+
+      - name: Log in to GHCR
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push image
+        if: github.event_name != 'pull_request'
+        uses: docker/build-push-action@v6
+        with:
+          context: taskboard
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:${{ steps.meta.outputs.tag }}
+            ${{ env.IMAGE }}:${{ steps.meta.outputs.version }}
+          build-args: |
+            VERSION=${{ steps.meta.outputs.version }}
+            GIT_SHA=${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+          cache-from: type=gha
+
+  deploy:
+    name: Deploy to Kubernetes (GitOps)
+    needs: build
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    environment:
+      name: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: Update image tag in the Kubernetes manifests
+        run: |
+          TAG="${{ needs.build.outputs.tag }}"
+          yq -i "(.images[] | select(.name == \"$IMAGE\")).newTag = \"$TAG\"" deploy/k8s/kustomization.yaml
+          git diff
+
+      - name: Commit and push (Argo CD syncs this commit)
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add deploy/k8s/kustomization.yaml
+          git commit -m "deploy: taskboard ${{ needs.build.outputs.tag }} [skip ci]"
+          git pull --rebase origin "${{ github.ref_name }}"
+          git push origin "HEAD:${{ github.ref_name }}"
+          echo "Deployed **${{ needs.build.outputs.tag }}** - Argo CD will roll it out." >> "$GITHUB_STEP_SUMMARY"

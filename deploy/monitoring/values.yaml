@@ -1,0 +1,69 @@
+# Helm values for prometheus-community/kube-prometheus-stack
+# (Prometheus Operator + Prometheus + Alertmanager + Grafana + node-exporter + kube-state-metrics).
+
+# Pick up ServiceMonitors / PrometheusRules from every namespace, not only from this Helm release.
+prometheus:
+  service:
+    type: NodePort
+    nodePort: 30090
+  prometheusSpec:
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    scrapeInterval: 15s
+    evaluationInterval: 15s
+    retention: 3d
+    resources:
+      requests: { cpu: 100m, memory: 400Mi }
+
+alertmanager:
+  service:
+    type: NodePort
+    nodePort: 30093
+  config:
+    global:
+      resolve_timeout: 2m
+    route:
+      receiver: "null"
+      group_by: [alertname, namespace]
+      group_wait: 15s
+      group_interval: 1m
+      repeat_interval: 2h
+      routes:
+        - receiver: taskboard-critical
+          matchers: ['team="taskboard"', 'severity="critical"']
+          group_wait: 10s
+        - receiver: taskboard-warning
+          matchers: ['team="taskboard"']
+    receivers:
+      - name: "null"
+      - name: taskboard-critical
+        webhook_configs:
+          - url: http://alert-receiver.monitoring.svc:5001/critical
+            send_resolved: true
+      - name: taskboard-warning
+        webhook_configs:
+          - url: http://alert-receiver.monitoring.svc:5001/warning
+            send_resolved: true
+    inhibit_rules:
+      # When the app is completely unavailable, don't also page for its symptoms.
+      - source_matchers: ['alertname="TaskBoardUnavailable"']
+        target_matchers: ['alertname=~"TaskBoardReplicasMismatch|TaskBoardHighErrorRate|TaskBoardHighLatency"']
+
+grafana:
+  adminPassword: admin123
+  service:
+    type: NodePort
+    nodePort: 30300
+  sidecar:
+    dashboards:
+      enabled: true
+      label: grafana_dashboard
+      searchNamespace: ALL
+  defaultDashboardsTimezone: browser
+
+# kind runs these control-plane components on localhost only, so Prometheus can't scrape them.
+kubeEtcd: { enabled: false }
+kubeControllerManager: { enabled: false }
+kubeScheduler: { enabled: false }
+kubeProxy: { enabled: false }
