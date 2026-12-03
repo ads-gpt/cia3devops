@@ -1,7 +1,6 @@
 # Everything Argo CD deploys for TaskBoard. The CI/CD pipeline only ever edits "newTag" below.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
-
 resources:
   - namespace.yaml
   - configmap.yaml
@@ -10,7 +9,6 @@ resources:
   - service.yaml
   - hpa.yaml
   - monitoring.yaml
-
 configMapGenerator:
   - name: taskboard-dashboard
     namespace: taskboard
@@ -20,7 +18,6 @@ configMapGenerator:
       disableNameSuffixHash: true
       labels:
         grafana_dashboard: "1"
-
 images:
   - name: ghcr.io/ads-gpt/cia3devops
-    newTag: pending-first-build
+    newTag: 1.0.0-f8773f8
