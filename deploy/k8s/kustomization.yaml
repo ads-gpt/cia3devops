@@ -20,4 +20,4 @@ configMapGenerator:
         grafana_dashboard: "1"
 images:
   - name: ghcr.io/ads-gpt/cia3devops
-    newTag: 1.1.0-2cf481b
+    newTag: 1.1.0-e7a0d8f
