@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Simulates users working on the board: create, move and delete tasks.
+# Simulates traffic on the board: create, move and delete tasks (generates metrics for Grafana).
 # usage: scripts/loadgen.sh [base-url] [seconds]
 set -u
 URL=${1:-http://localhost:30080}
@@ -18,7 +18,8 @@ while [ $SECONDS -lt $end ]; do
   if [ -n "$id" ]; then
     [ $((RANDOM % 2)) -eq 0 ] && curl -s -o /dev/null -X PATCH -H 'Content-Type: application/json' -d '{"status":"doing"}' "$URL/api/tasks/$id"
     [ $((RANDOM % 3)) -eq 0 ] && curl -s -o /dev/null -X PATCH -H 'Content-Type: application/json' -d '{"status":"done"}' "$URL/api/tasks/$id"
-    [ $((RANDOM % 4)) -eq 0 ] && curl -s -o /dev/null -X DELETE "$URL/api/tasks/$id"
+    # clean up after itself so the board only shows the tasks real users created
+    curl -s -o /dev/null -X DELETE "$URL/api/tasks/$id"
   fi
   n=$((n + 1))
   sleep 0.2
