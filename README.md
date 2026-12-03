@@ -217,3 +217,65 @@ kubectl delete namespace cia3
 | `ImagePullBackOff` | `kubectl describe pod` → Events | image tag `v9` does not exist | `kubectl set image ... :v1` |
 | `CreateContainerConfigError` | `kubectl describe pod` → Events | Secret name typo `webapp-secrets` | patch the name to `webapp-secret` |
 | `READY 0/1`, restarts, empty endpoints | `kubectl describe pod`, `kubectl get endpoints` | probes on port 5000, but the app listens on 8080 | re-apply `01-deployment.yaml` |
+
+---
+
+# CIA 3 Mini Project: TaskBoard (end-to-end CI/CD + Kubernetes + Monitoring)
+
+**TaskBoard** is a Kanban task tracker (Flask + PostgreSQL) used to demonstrate a complete DevOps workflow:
+
+```
+ VS Code  ──git push──►  GitHub Actions (CI)  ──image──►  GHCR
+                          lint · tests · build · smoke test · Trivy scan
+                          └─ commits new image tag to deploy/k8s/kustomization.yaml
+                                             │
+                     Argo CD (GitOps CD) ◄───┘ watches the repo, syncs automatically
+                                             │
+                     Kubernetes (kind): Deployment + HPA + Service + PostgreSQL StatefulSet
+                                             │
+        Prometheus (ServiceMonitor + alert rules) ─► Alertmanager ─► alert receiver
+        Grafana dashboard (provisioned from Git)
+```
+
+## Layout
+
+```
+taskboard/                      the application
+  app/                          Flask app: UI, REST API, /health, /ready, /metrics
+  tests/                        pytest unit tests (17 tests, ~94% coverage)
+  Dockerfile                    multi-stage, non-root image
+.github/workflows/taskboard-ci-cd.yml   CI/CD pipeline
+deploy/kind/cluster.yaml        2-node Kubernetes cluster
+deploy/k8s/                     everything Argo CD deploys (Kustomize)
+  deployment.yaml service.yaml hpa.yaml postgres.yaml configmap.yaml
+  monitoring.yaml               ServiceMonitor + PrometheusRule (6 alerts)
+  dashboards/taskboard.json     Grafana dashboard
+deploy/argocd/taskboard-app.yaml       Argo CD Application (auto-sync, self-heal, prune)
+deploy/monitoring/values.yaml   kube-prometheus-stack Helm values (Alertmanager routing)
+deploy/monitoring/alert-receiver.yaml  webhook that logs alert notifications
+scripts/loadgen.sh              traffic generator
+```
+
+## Bootstrap (once)
+
+```bash
+kind create cluster --config deploy/kind/cluster.yaml
+helm install metrics-server metrics-server/metrics-server -n kube-system --set 'args={--kubelet-insecure-tls}'
+helm install monitoring prometheus-community/kube-prometheus-stack -n monitoring --create-namespace -f deploy/monitoring/values.yaml
+kubectl apply -f deploy/monitoring/alert-receiver.yaml
+kubectl create namespace argocd
+kubectl apply -n argocd --server-side -f https://raw.githubusercontent.com/argoproj/argo-cd/stable/manifests/install.yaml
+kubectl create namespace taskboard
+kubectl -n taskboard create secret generic taskboard-db --from-literal=password="$(openssl rand -hex 16)"
+kubectl apply -f deploy/argocd/taskboard-app.yaml
+```
+
+After that, every `git push` that changes `taskboard/` is tested, built, pushed and rolled out automatically.
+
+| URL (via SSH tunnel) | Service |
+|---|---|
+| http://localhost:30080 | TaskBoard |
+| http://localhost:30300 | Grafana (admin / admin123) |
+| http://localhost:30090 | Prometheus |
+| http://localhost:30093 | Alertmanager |
+| https://localhost:30443 | Argo CD |
